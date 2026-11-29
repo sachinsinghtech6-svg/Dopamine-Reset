@@ -1,0 +1,27 @@
+import {Router} from 'express';
+import {User,Onboarding,Goal,CheckIn,Journal,RoadmapProgress,FocusSession,UrgeLog} from '../models/index.js';
+import {requireAuth} from '../middleware/security.js';
+import {streakStats,usageTotal,percentReduced} from '../utils/progress.js';
+import {stages} from '../data/lessons.js';
+export const dashboardRouter=Router();dashboardRouter.use(requireAuth);
+dashboardRouter.get('/summary',async(req,res)=>{
+  const userId=req.userId;const user=await User.findById(userId).lean();if(!user)return res.status(404).json({error:'Account not found'});
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:user.timezone||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const [onboarding,goals,checkIns,journalCount,roadmap,focusSessions,urges]=await Promise.all([Onboarding.findOne({userId}).lean(),Goal.find({userId,status:'active'}).lean(),CheckIn.find({userId}).sort({date:-1}).limit(1200).lean(),Journal.countDocuments({userId}),RoadmapProgress.find({userId}).lean(),FocusSession.find({userId}).sort({completedAt:-1}).limit(100).lean(),UrgeLog.find({userId}).sort({createdAt:-1}).limit(100).lean()]);
+  const dated=checkIns.map(c=>({date:c.date,met:c.goalEvaluation?.met??null,recorded:true}));
+  const streak=streakStats(dated,today);
+  const last7=checkIns.filter(c=>c.date<=today).slice(0,7).reverse();
+  const todayCheckIn=checkIns.find(c=>c.date===today)??null;
+  const screenTime=last7.map(c=>({date:c.date,minutes:usageTotal(c.platformUsage)}));
+  const avg=last7.length?Math.round(last7.reduce((n,c)=>n+usageTotal(c.platformUsage),0)/last7.length):null;
+  const improved=avg===null?null:percentReduced(onboarding?.baselineMinutes??0,avg);
+  const triggerCounts=new Map<string,number>();for(const c of checkIns.slice(0,30))for(const trigger of c.triggers)triggerCounts.set(trigger,(triggerCounts.get(trigger)||0)+1);
+  const commonTriggers=[...triggerCounts].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,count])=>({name,count}));
+  const completedLessons=roadmap.reduce((acc,r)=>acc+r.completedLessons.length,0);const totalLessons=stages.reduce((acc,s)=>acc+s.lessons.length,0);
+  const insights:string[]=[];
+  if(last7.length>=3&&improved!==null)insights.push(improved>=0?`Your recent logged screen time is ${improved}% below your starting estimate.`:`Your recent logged screen time is ${Math.abs(improved)}% above your starting estimate. Consider revisiting your boundaries.`);
+  if(commonTriggers[0]&&commonTriggers[0].count>=2)insights.push(`${commonTriggers[0].name} is your most frequently recorded trigger in recent check-ins.`);
+  if(streak.successfulDays>=3)insights.push(`You've met your recorded daily goal on ${streak.successfulDays} days so far.`);
+  if(!insights.length)insights.push('Log a few daily check-ins to discover meaningful personal patterns.');
+  res.json({data:{today,onboarding,goals,checkIns,todayCheckIn,streak,screenTime,averageMinutes:avg,changePercent:improved,journalCount,roadmap:{completedLessons,totalLessons,progress:roadmap},focusCount:focusSessions.length,urgeCount:urges.length,commonTriggers,insights}});
+});

@@ -1,0 +1,12 @@
+export type User={id:string;name:string;email:string;emailVerified:boolean;timezone:string;notifications:boolean};
+export type Onboarding={motivations:string[];platforms:string[];triggers:string[];baselineMinutes:number;recoveryMode:'reduce'|'abstain'|'intentional';targetMinutes:number;commitment:string;completed:boolean};
+export type Goal={_id:string;title:string;description:string;kind:'time_limit'|'abstinence'|'habit';platform:string;targetMinutes?:number;isPrimary:boolean;status:'active'|'paused'|'completed';startDate:string;endDate?:string|null};
+export type CheckIn={_id:string;date:string;mood:string;platformUsage:{platform:string;minutes:number}[];triggers:string[];reflection:string;positiveAction:string;goalEvaluation?:{kind?:string;met:boolean|null;targetMinutes?:number;platform?:string}};
+export type JournalEntry={_id:string;title:string;content:string;date:string;mood:string;tags:string[];createdAt:string};
+export type Lesson={id:string;title:string;minutes:number;body:string;exercise:string};
+export type Stage={id:number;title:string;subtitle:string;lessons:Lesson[]};
+export type RoadmapProgress={stageId:number;completedLessons:string[];completedExercises:string[]};
+export type FocusSession={_id:string;title:string;durationMinutes:number;completedAt:string};
+export type Challenge={id:string;name:string;days:number;description:string};
+export type ChallengeProgress={_id:string;challengeId:string;startDate:string;completedDates:string[];status:string};
+export type Dashboard={today:string;onboarding:Onboarding|null;goals:Goal[];checkIns:CheckIn[];todayCheckIn:CheckIn|null;streak:{current:number;longest:number;successfulDays:number;trackedDays:number};screenTime:{date:string;minutes:number}[];averageMinutes:number|null;changePercent:number|null;journalCount:number;roadmap:{completedLessons:number;totalLessons:number;progress:RoadmapProgress[]};focusCount:number;urgeCount:number;commonTriggers:{name:string;count:number}[];insights:string[]};
